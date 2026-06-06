@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>LuxerDraperyDB</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#0f0a06;--surface:#1a1008;--card:#231508;--border:#3d2010;--gold:#c9a84c;--gold2:#b8844a;--text:#f5e6d8;--sub:#8b6040;--red:#e05555;--green:#4caf82;--blue:#5599e0}
+body{font-family:Arial,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+#loginScreen{display:flex;align-items:center;justify-content:center;min-height:100vh}
+.login-box{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:44px 40px;width:100%;max-width:400px;position:relative;overflow:hidden}
+.login-box:before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--gold),var(--gold2))}
+.login-logo{text-align:center;margin-bottom:30px}
+.login-logo h1{font-family:Georgia,serif;font-size:26px}
+.login-logo h1 span{color:var(--gold)}
+.login-logo p{font-size:12px;color:var(--sub);margin-top:4px;letter-spacing:.08em;text-transform:uppercase}
+.field{margin-bottom:18px}
+.field label{display:block;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--sub);margin-bottom:7px}
+.field input{width:100%;padding:11px 14px;background:var(--surface);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:14px;outline:none;transition:border .2s}
+.field input:focus{border-color:var(--gold)}
+.field-inp{width:100%;padding:11px 14px;background:var(--surface);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:14px;outline:none}
+.field-inp:focus{border-color:var(--gold)}
+select.field-inp option{background:var(--card)}
+textarea.field-inp{resize:vertical;min-height:72px}
+.btn-primary{width:100%;padding:12px;background:var(--gold);color:#1a0a00;font-size:13px;font-weight:700;border:none;border-radius:6px;cursor:pointer;letter-spacing:.06em;text-transform:uppercase;margin-top:6px}
+.login-err{color:var(--red);font-size:12px;text-align:center;margin-top:10px;min-height:18px}
+.login-hint{font-size:11px;color:var(--sub);text-align:center;margin-top:14px}
+/* SHELL */
+#appShell{display:none;flex-direction:column;min-height:100vh}
+.topbar{background:var(--card);border-bottom:1px solid var(--border);padding:0 28px;height:58px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}
+.tb-logo{font-family:Georgia,serif;font-size:18px}
+.tb-logo span{color:var(--gold)}
+.tb-right{display:flex;align-items:center;gap:18px}
+.tb-user{font-size:12px;color:var(--sub)}
+.tb-user strong{color:var(--text)}
+.logout-btn{font-size:12px;color:var(--red);cursor:pointer;border:1px solid var(--red);padding:5px 12px;border-radius:4px;background:transparent}
+.layout{display:flex;flex:1}
+.sidebar{width:220px;background:var(--surface);border-right:1px solid var(--border);padding:20px 0;flex-shrink:0;min-height:calc(100vh - 58px)}
+.nav-item{display:flex;align-items:center;gap:10px;padding:11px 22px;font-size:13px;color:var(--sub);cursor:pointer;transition:all .2s;border-left:3px solid transparent}
+.nav-item:hover{background:var(--card);color:var(--text)}
+.nav-item.active{background:var(--card);color:var(--gold);border-left-color:var(--gold)}
+.nav-icon{font-size:16px;width:20px;text-align:center}
+.nav-section{font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--border);padding:18px 22px 6px;margin-top:6px}
+.main{flex:1;padding:28px;overflow-y:auto}
+.page{display:none}
+.page.active{display:block}
+.page-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px}
+.page-title{font-family:Georgia,serif;font-size:24px}
+.page-sub{font-size:12px;color:var(--sub);margin-top:3px}
+.btn-add{background:var(--gold);color:#1a0a00;font-size:12px;font-weight:700;padding:9px 18px;border-radius:6px;border:none;cursor:pointer;letter-spacing:.06em;text-transform:uppercase}
+.btn-sm{font-size:11px;padding:5px 12px;border-radius:4px;border:none;cursor:pointer;font-weight:700;margin-right:3px}
+.btn-edit{background:rgba(85,153,224,.15);color:var(--blue)}
+.btn-del{background:rgba(224,85,85,.15);color:var(--red)}
+.btn-view{background:rgba(201,168,76,.15);color:var(--gold)}
+/* STATS */
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:28px}
+.stat-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:20px;position:relative;overflow:hidden}
+.stat-card:before{content:'';position:absolute;top:0;left:0;right:0;height:3px}
+.stat-card.gold:before{background:var(--gold)}
+.stat-card.blue:before{background:var(--blue)}
+.stat-card.green:before{background:var(--green)}
+.stat-card.red:before{background:var(--red)}
+.stat-label{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--sub);margin-bottom:10px}
+.stat-value{font-size:30px;font-weight:700}
+.stat-note{font-size:11px;color:var(--sub);margin-top:5px}
+/* TABLE */
+.table-wrap{background:var(--card);border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.table-toolbar{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.search-box{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:8px 12px;color:var(--text);font-size:13px;width:220px;outline:none}
+.search-box:focus{border-color:var(--gold)}
+table{width:100%;border-collapse:collapse}
+th{font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--sub);padding:12px 16px;text-align:left;border-bottom:1px solid var(--border)}
+td{font-size:13px;padding:12px 16px;border-bottom:1px solid rgba(61,32,16,.5)}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:rgba(255,255,255,.02)}
+.badge{display:inline-block;font-size:10px;font-weight:700;padding:3px 10px;border-radius:20px;text-transform:uppercase;letter-spacing:.05em}
+.badge-paid{background:rgba(76,175,130,.15);color:var(--green)}
+.badge-pending{background:rgba(201,168,76,.15);color:var(--gold)}
+.badge-overdue{background:rgba(224,85,85,.15);color:var(--red)}
+.badge-draft{background:rgba(100,100,100,.15);color:#888}
+.badge-sent{background:rgba(85,153,224,.15);color:var(--blue)}
+.badge-accepted{background:rgba(76,175,130,.15);color:var(--green)}
+.badge-declined{background:rgba(224,85,85,.15);color:var(--red)}
+.empty-row td{text-align:center;color:var(--sub);padding:28px;font-style:italic}
+/* MODAL */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:1000;align-items:center;justify-content:center}
+.modal-overlay.open{display:flex}
+.modal{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:32px;width:100%;max-width:560px;max-height:90vh;overflow-y:auto;position:relative}
+.modal:before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--gold),var(--gold2));border-radius:14px 14px 0 0}
+.modal h2{font-family:Georgia,serif;font-size:20px;margin-bottom:22px}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.form-grid .full{grid-column:1/-1}
+.modal-btns{display:flex;gap:10px;justify-content:flex-end;margin-top:22px}
+.btn-cancel{background:var(--surface);color:var(--sub);font-size:12px;font-weight:700;padding:9px 18px;border-radius:6px;border:1px solid var(--border);cursor:pointer}
+/* LOGS */
+.log-list{display:flex;flex-direction:column}
+.log-item{display:flex;align-items:flex-start;gap:14px;padding:13px 18px;border-bottom:1px solid rgba(61,32,16,.5)}
+.log-item:last-child{border-bottom:none}
+.log-dot{width:8px;height:8px;border-radius:50%;margin-top:5px;flex-shrink:0}
+.log-dot.login{background:var(--green)}
+.log-dot.logout{background:var(--red)}
+.log-dot.invoice{background:var(--blue)}
+.log-dot.quote{background:var(--gold)}
+.log-dot.customer{background:#b066e0}
+.log-text{font-size:13px}
+.log-time{font-size:11px;color:var(--sub);margin-top:3px}
+/* PREVIEW */
+.preview-section{background:var(--surface);border-radius:8px;padding:18px;margin-bottom:14px}
+.preview-row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border)}
+.preview-row:last-child{border-bottom:none}
+.preview-row span:first-child{font-size:12px;color:var(--sub)}
+.preview-row span:last-child{font-size:13px;font-weight:600}
+.preview-total{background:rgba(201,168,76,.1);border:1px solid rgba(201,168,76,.3);border-radius:8px;padding:14px 18px;display:flex;justify-content:space-between;align-items:center}
+.preview-total span{font-size:14px;font-weight:700;color:var(--sub)}
+.preview-total strong{font-size:28px;font-weight:700;color:var(--gold)}
+/* TOAST */
+#toast{position:fixed;bottom:28px;left:50%;transform:translateX(-50%);background:var(--card);border:1px solid var(--border);color:var(--text);font-size:13px;padding:11px 22px;border-radius:8px;z-index:9999;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
+#toast.show{opacity:1}
+#toast.ok{border-color:var(--green);color:var(--green)}
+#toast.err{border-color:var(--red);color:var(--red)}
+@media(max-width:700px){.stats-grid{grid-template-columns:1fr 1fr}.sidebar{display:none}.form-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="loginScreen">
+  <div class="login-box">
+    <div class="login-logo">
+      <h1>Luxer <span>Drapery</span> Designs</h1>
+      <p>LuxerDraperyDB — Secure Login</p>
+    </div>
+    <div class="field"><label>Username</label><input type="text" id="loginUser" placeholder="Enter username"/></div>
+    <div class="field"><label>Password</label><input type="password" id="loginPass" placeholder="Enter password" onkeydown="if(event.key==='Enter')doLogin()"/></div>
+    <button class="btn-primary" onclick="doLogin()">Sign In</button>
+    <div class="login-err" id="loginErr"></div>
+    <p class="login-hint">Demo logins: <strong>admin</strong> / luxer2024 &nbsp;·&nbsp; <strong>staff</strong> / drapery123</p>
+  </div>
+</div>
+
+<!-- APP SHELL -->
+<div id="appShell">
+  <div class="topbar">
+    <div class="tb-logo">Luxer <span>Drapery</span> DB</div>
+    <div class="tb-right">
+      <div class="tb-user">Logged in as <strong id="tbUserName"></strong></div>
+      <button class="logout-btn" onclick="doLogout()">Logout</button>
+    </div>
+  </div>
+  <div class="layout">
+    <div class="sidebar">
+      <div class="nav-item active" onclick="showPage('dashboard',this)"><span class="nav-icon">🏠</span>Dashboard</div>
+      <div class="nav-section">Records</div>
+      <div class="nav-item" onclick="showPage('customers',this)"><span class="nav-icon">👥</span>Customers</div>
+      <div class="nav-item" onclick="showPage('invoices',this)"><span class="nav-icon">🧾</span>Invoices</div>
+      <div class="nav-item" onclick="showPage('quotations',this)"><span class="nav-icon">📋</span>Quotations</div>
+      <div class="nav-section">System</div>
+      <div class="nav-item" onclick="showPage('activitylog',this)"><span class="nav-icon">📜</span>Activity Log</div>
+    </div>
+    <div class="main">
+
+      <!-- DASHBOARD -->
+      <div class="page active" id="page-dashboard">
+        <div class="page-header"><div><div class="page-title">Dashboard</div><div class="page-sub">LuxerDraperyDB Overview</div></div></div>
+        <div class="stats-grid">
+          <div class="stat-card gold"><div class="stat-label">Total Customers</div><div class="stat-value" id="s-customers">0</div><div class="stat-note">Registered clients</div></div>
+          <div class="stat-card blue"><div class="stat-label">Total Invoices</div><div class="stat-value" id="s-invoices">0</div><div class="stat-note">All time</div></div>
+          <div class="stat-card green"><div class="stat-label">Revenue (Paid)</div><div class="stat-value" id="s-revenue">$0</div><div class="stat-note">Paid invoices</div></div>
+          <div class="stat-card red"><div class="stat-label">Quotations</div><div class="stat-value" id="s-quotes">0</div><div class="stat-note">All quotations</div></div>
+        </div>
+        <div class="table-wrap">
+          <div class="table-toolbar"><span style="font-size:13px;font-weight:700;color:var(--sub)">Recent Activity</span></div>
+          <div class="log-list" id="dash-log"></div>
+        </div>
+      </div>
+
+      <!-- CUSTOMERS -->
+      <div class="page" id="page-customers">
+        <div class="page-header"><div><div class="page-title">Customers</div><div class="page-sub" id="cust-count"></div></div><button class="btn-add" onclick="openModal('customer')">+ Add Customer</button></div>
+        <div class="table-wrap">
+          <div class="table-toolbar"><input class="search-box" placeholder="Search customers…" oninput="renderCustomers(this.value)"/></div>
+          <table><thead><tr><th>ID</th><th>Name</th><th>Cell Number</th><th>Email</th><th>Address</th><th>Joined</th><th>Actions</th></tr></thead><tbody id="cust-tbody"></tbody></table>
+        </div>
+      </div>
+
+      <!-- INVOICES -->
+      <div class="page" id="page-invoices">
+        <div class="page-header"><div><div class="page-title">Invoices</div><div class="page-sub" id="inv-count"></div></div><button class="btn-add" onclick="openModal('invoice')">+ New Invoice</button></div>
+        <div class="table-wrap">
+          <div class="table-toolbar">
+            <input class="search-box" placeholder="Search invoices…" oninput="renderInvoices(this.value)"/>
+            <select class="search-box" style="width:150px" onchange="filterInvoiceStatus(this.value)">
+              <option value="">All Statuses</option>
+              <option value="pending">Pending</option>
+              <option value="paid">Paid</option>
+              <option value="overdue">Overdue</option>
+              <option value="draft">Draft</option>
+            </select>
+          </div>
+          <table><thead><tr><th>Invoice #</th><th>Customer</th><th>Description</th><th>Amount</th><th>Status</th><th>Date</th><th>Actions</th></tr></thead><tbody id="inv-tbody"></tbody></table>
+        </div>
+      </div>
+
+      <!-- QUOTATIONS -->
+      <div class="page" id="page-quotations">
+        <div class="page-header"><div><div class="page-title">Quotations</div><div class="page-sub" id="quot-count"></div></div><button class="btn-add" onclick="openModal('quotation')">+ New Quotation</button></div>
+        <div class="table-wrap">
+          <div class="table-toolbar">
+            <input class="search-box" placeholder="Search quotations…" oninput="renderQuotations(this.value)"/>
+            <select class="search-box" style="width:150px" onchange="filterQuotStatus(this.value)">
+              <option value="">All Statuses</option>
+              <option value="draft">Draft</option>
+              <option value="sent">Sent</option>
+              <option value="accepted">Accepted</option>
+              <option value="declined">Declined</option>
+            </select>
+          </div>
+          <table><thead><tr><th>Quote #</th><th>Customer</th><th>Description</th><th>Amount</th><th>Status</th><th>Valid Until</th><th>Actions</th></tr></thead><tbody id="quot-tbody"></tbody></table>
+        </div>
+      </div>
+
+      <!-- ACTIVITY LOG -->
+      <div class="page" id="page-activitylog">
+        <div class="page-header"><div><div class="page-title">Activity Log</div><div class="page-sub">All system events</div></div></div>
+        <div class="table-wrap"><div class="log-list" id="full-log"></div></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- MODALS -->
+<div class="modal-overlay" id="modalOverlay"><div class="modal" id="modalBox"></div></div>
+<div class="modal-overlay" id="previewOverlay"><div class="modal" id="previewBox"></div></div>
+<div id="toast"></div>
+
+<script>
+// ── FAKE DATABASE ────────────────────────────────────────────
+var DB = {
+  users: [
+    { id: 1, username: 'admin',  password: 'luxer2024',  role: 'Administrator' },
+    { id: 2, username: 'staff',  password: 'drapery123', role: 'Staff' }
+  ],
+  customers: [
+    { id: 'C001', name: 'Tendai Moyo',        cell: '+263 77 123 4567', email: 'tendai@email.com',    address: '14 Borrowdale Rd, Harare',      joined: '2025-03-10' },
+    { id: 'C002', name: 'Rudo Chikwanda',     cell: '+263 71 987 6543', email: 'rudo@email.com',      address: '7 Samora Machel Ave, Harare',   joined: '2025-05-22' },
+    { id: 'C003', name: 'Brian Mutasa',       cell: '+263 73 456 7890', email: 'brian.m@email.com',   address: '32 Enterprise Rd, Harare',      joined: '2025-08-14' },
+    { id: 'C004', name: 'Chido Dube',         cell: '+263 78 222 3344', email: 'chido@email.com',     address: '5 Churchill Ave, Harare',       joined: '2025-11-01' },
+    { id: 'C005', name: 'Farai Ncube',        cell: '+263 77 555 6677', email: 'farai@email.com',     address: '21 Josiah Tongogara Ave, Bulawayo', joined: '2026-01-08' },
+    { id: 'C006', name: 'Tsitsi Mahlangu',    cell: '+263 71 300 1122', email: 'tsitsi@email.com',    address: '9 Jason Moyo Ave, Bulawayo',    joined: '2026-02-14' },
+    { id: 'C007', name: 'Kudzai Chirwa',      cell: '+263 73 899 0011', email: 'kudzai@email.com',    address: '3 Fife St, Mutare',             joined: '2026-03-03' }
+  ],
+  invoices: [
+    { id: 'INV-001', custId: 'C001', desc: 'Living room curtains – 4 windows',       amount: 480,  status: 'paid',    date: '2026-01-15' },
+    { id: 'INV-002', custId: 'C002', desc: 'Bedroom blackout curtains',              amount: 320,  status: 'pending', date: '2026-02-08' },
+    { id: 'INV-003', custId: 'C003', desc: 'Office roller blinds × 6',              amount: 750,  status: 'paid',    date: '2026-03-01' },
+    { id: 'INV-004', custId: 'C004', desc: 'Sheer voile curtains – dining room',    amount: 210,  status: 'overdue', date: '2026-03-20' },
+    { id: 'INV-005', custId: 'C001', desc: 'Pelmet boards – kitchen set',           amount: 155,  status: 'pending', date: '2026-04-10' },
+    { id: 'INV-006', custId: 'C005', desc: 'Full lounge curtaining + tracks',       amount: 630,  status: 'paid',    date: '2026-04-22' },
+    { id: 'INV-007', custId: 'C006', desc: 'Roman blinds – master bedroom',         amount: 290,  status: 'draft',   date: '2026-05-05' },
+    { id: 'INV-008', custId: 'C007', desc: 'Eyelet curtains – study room',          amount: 185,  status: 'paid',    date: '2026-05-18' }
+  ],
+  quotations: [
+    { id: 'QUO-001', custId: 'C002', desc: 'Full house curtaining – 8 rooms',       amount: 1800, status: 'sent',     validUntil: '2026-06-30' },
+    { id: 'QUO-002', custId: 'C003', desc: 'Motorised blinds – boardroom',          amount: 2200, status: 'accepted', validUntil: '2026-07-15' },
+    { id: 'QUO-003', custId: 'C004', desc: 'Sheer + blackout layered set',          amount: 950,  status: 'draft',    validUntil: '2026-06-01' },
+    { id: 'QUO-004', custId: 'C005', desc: 'Outdoor shade panels × 4',             amount: 760,  status: 'sent',     validUntil: '2026-07-01' },
+    { id: 'QUO-005', custId: 'C007', desc: 'Office partition blinds',               amount: 1100, status: 'declined', validUntil: '2026-05-15' }
+  ],
+  activity: [],
+  currentUser: null
+};
+
+var nextC = 8, nextI = 9, nextQ = 6;
+var _invStatusFilter = '', _quotStatusFilter = '';
+
+// ── UTILS ────────────────────────────────────────────────────
+function fmt(d) { if (!d) return '—'; return new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }); }
+function pad(n, p) { return String(n).padStart(p, '0'); }
+function getCust(id) { return DB.customers.find(c => c.id === id) || {}; }
+function toast(msg, type) {
+  var t = document.getElementById('toast');
+  t.textContent = msg; t.className = 'show ' + (type || '');
+  clearTimeout(t._t); t._t = setTimeout(() => t.className = '', 2800);
+}
+function log(type, text) {
+  var now = new Date().toLocaleString('en-GB');
+  DB.activity.unshift({ type, text, time: now });
+  renderDashLog(); renderFullLog();
+}
+
+// ── AUTH ─────────────────────────────────────────────────────
+function doLogin() {
+  var u = document.getElementById('loginUser').value.trim();
+  var p = document.getElementById('loginPass').value;
+  var found = DB.users.find(x => x.username === u && x.password === p);
+  if (!found) { document.getElementById('loginErr').textContent = 'Invalid username or password.'; return; }
+  DB.currentUser = found;
+  document.getElementById('tbUserName').textContent = found.username + ' (' + found.role + ')';
+  document.getElementById('loginErr').textContent = '';
+  document.getElementById('loginScreen').style.display = 'none';
+  document.getElementById('appShell').style.display = 'flex';
+  log('login', 'User "' + found.username + '" logged in');
+  updateStats(); renderDashLog();
+}
+function doLogout() {
+  log('logout', 'User "' + DB.currentUser.username + '" logged out');
+  DB.currentUser = null;
+  document.getElementById('appShell').style.display = 'none';
+  document.getElementById('loginScreen').style.display = 'flex';
+  document.getElementById('loginUser').value = '';
+  document.getElementById('loginPass').value = '';
+}
+
+// ── NAV ──────────────────────────────────────────────────────
+function showPage(name, el) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  if (el) el.classList.add('active');
+  if (name === 'customers')   renderCustomers();
+  if (name === 'invoices')    renderInvoices();
+  if (name === 'quotations')  renderQuotations();
+  if (name === 'activitylog') renderFullLog();
+  if (name === 'dashboard')   { updateStats(); renderDashLog(); }
+}
+
+// ── STATS ────────────────────────────────────────────────────
+function updateStats() {
+  document.getElementById('s-customers').textContent = DB.customers.length;
+  document.getElementById('s-invoices').textContent  = DB.invoices.length;
+  var rev = DB.invoices.filter(i => i.status === 'paid').reduce((a, b) => a + b.amount, 0);
+  document.getElementById('s-revenue').textContent   = '$' + rev.toLocaleString();
+  document.getElementById('s-quotes').textContent    = DB.quotations.length;
+}
+
+// ── RENDER CUSTOMERS ─────────────────────────────────────────
+function renderCustomers(q) {
+  q = (q || '').toLowerCase();
+  var rows = DB.customers.filter(c => !q || c.name.toLowerCase().includes(q) || c.cell.includes(q) || c.email.toLowerCase().includes(q));
+  document.getElementById('cust-count').textContent = rows.length + ' records';
+  document.getElementById('cust-tbody').innerHTML = rows.length ? rows.map(c => `
+    <tr>
+      <td><span style="color:var(--gold);font-weight:700">${c.id}</span></td>
+      <td><strong>${c.name}</strong></td>
+      <td>${c.cell}</td>
+      <td style="color:var(--sub)">${c.email}</td>
+      <td style="color:var(--sub)">${c.address}</td>
+      <td style="color:var(--sub)">${fmt(c.joined)}</td>
+      <td>
+        <button class="btn-sm btn-edit" onclick="editCustomer('${c.id}')">Edit</button>
+        <button class="btn-sm btn-del"  onclick="delRecord('customer','${c.id}','${c.name}')">Delete</button>
+      </td>
+    </tr>`).join('') : '<tr class="empty-row"><td colspan="7">No customers found.</td></tr>';
+}
+
+// ── RENDER INVOICES ──────────────────────────────────────────
+function filterInvoiceStatus(v) { _invStatusFilter = v; renderInvoices(); }
+function renderInvoices(q) {
+  q = (q || '').toLowerCase();
+  var rows = DB.invoices.filter(i => {
+    var c = getCust(i.custId);
+    var matchQ = !q || i.id.toLowerCase().includes(q) || (c.name||'').toLowerCase().includes(q) || i.desc.toLowerCase().includes(q);
+    var matchS = !_invStatusFilter || i.status === _invStatusFilter;
+    return matchQ && matchS;
+  });
+  document.getElementById('inv-count').textContent = rows.length + ' records';
+  document.getElementById('inv-tbody').innerHTML = rows.length ? rows.map(i => {
+    var c = getCust(i.custId);
+    return `<tr>
+      <td><span style="color:var(--blue);font-weight:700">${i.id}</span></td>
+      <td>${c.name || '—'}</td>
+      <td style="color:var(--sub);max-width:200px">${i.desc}</td>
+      <td><strong>$${i.amount.toLocaleString()}</strong></td>
+      <td><span class="badge badge-${i.status}">${i.status}</span></td>
+      <td style="color:var(--sub)">${fmt(i.date)}</td>
+      <td>
+        <button class="btn-sm btn-view" onclick="previewDoc('invoice','${i.id}')">View</button>
+        <button class="btn-sm btn-edit" onclick="editInvoice('${i.id}')">Edit</button>
+        <button class="btn-sm btn-del"  onclick="delRecord('invoice','${i.id}','${i.id}')">Delete</button>
+      </td>
+    </tr>`;
+  }).join('') : '<tr class="empty-row"><td colspan="7">No invoices found.</td></tr>';
+}
+
+// ── RENDER QUOTATIONS ────────────────────────────────────────
+function filterQuotStatus(v) { _quotStatusFilter = v; renderQuotations(); }
+function renderQuotations(q) {
+  q = (q || '').toLowerCase();
+  var rows = DB.quotations.filter(qt => {
+    var c = getCust(qt.custId);
+    var matchQ = !q || qt.id.toLowerCase().includes(q) || (c.name||'').toLowerCase().includes(q) || qt.desc.toLowerCase().includes(q);
+    var matchS = !_quotStatusFilter || qt.status === _quotStatusFilter;
+    return matchQ && matchS;
+  });
+  document.getElementById('quot-count').textContent = rows.length + ' records';
+  document.getElementById('quot-tbody').innerHTML = rows.length ? rows.map(qt => {
+    var c = getCust(qt.custId);
+    return `<tr>
+      <td><span style="color:var(--gold);font-weight:700">${qt.id}</span></td>
+      <td>${c.name || '—'}</td>
+      <td style="color:var(--sub);max-width:200px">${qt.desc}</td>
+      <td><strong>$${qt.amount.toLocaleString()}</strong></td>
+      <td><span class="badge badge-${qt.status}">${qt.status}</span></td>
+      <td style="color:var(--sub)">${fmt(qt.validUntil)}</td>
+      <td>
+        <button class="btn-sm btn-view" onclick="previewDoc('quotation','${qt.id}')">View</button>
+        <button class="btn-sm btn-edit" onclick="editQuotation('${qt.id}')">Edit</button>
+        <button class="btn-sm btn-del"  onclick="delRecord('quotation','${qt.id}','${qt.id}')">Delete</button>
+      </td>
+    </tr>`;
+  }).join('') : '<tr class="empty-row"><td colspan="7">No quotations found.</td></tr>';
+}
+
+// ── LOGS ─────────────────────────────────────────────────────
+function logHTML(item) {
+  return `<div class="log-item">
+    <div class="log-dot ${item.type}"></div>
+    <div><div class="log-text">${item.text}</div><div class="log-time">${item.time}</div></div>
+  </div>`;
+}
+function renderDashLog() {
+  document.getElementById('dash-log').innerHTML = DB.activity.slice(0, 8).map(logHTML).join('') || '<div class="log-item"><div class="log-text" style="color:var(--sub);font-style:italic">No activity yet.</div></div>';
+}
+function renderFullLog() {
+  document.getElementById('full-log').innerHTML = DB.activity.map(logHTML).join('') || '<div class="log-item"><div class="log-text" style="color:var(--sub);font-style:italic">No activity recorded.</div></div>';
+}
+
+// ── CUSTOMER OPTIONS ─────────────────────────────────────────
+function custOpts(selId) {
+  return DB.customers.map(c => `<option value="${c.id}"${c.id === selId ? ' selected' : ''}>${c.name} (${c.cell})</option>`).join('');
+}
+
+// ── OPEN MODAL ───────────────────────────────────────────────
+function openModal(type, data) {
+  var html = '';
+  if (type === 'customer') {
+    html = `<h2>${data ? 'Edit' : 'Add'} Customer</h2>
+    <div class="form-grid">
+      <div class="field full"><label>Full Name</label><input class="field-inp" id="m-name" value="${data ? data.name : ''}" placeholder="e.g. Tendai Moyo"/></div>
+      <div class="field"><label>Cell Number</label><input class="field-inp" id="m-cell" value="${data ? data.cell : ''}" placeholder="+263 77 …"/></div>
+      <div class="field"><label>Email</label><input class="field-inp" id="m-email" value="${data ? data.email : ''}" placeholder="email@example.com"/></div>
+      <div class="field full"><label>Address</label><textarea class="field-inp" id="m-address">${data ? data.address : ''}</textarea></div>
+    </div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-primary" style="width:auto;padding:9px 22px" onclick="saveCustomer(${data ? `'${data.id}'` : 'null'})">${data ? 'Update' : 'Save'} Customer</button>
+    </div>`;
+  } else if (type === 'invoice') {
+    html = `<h2>${data ? 'Edit' : 'New'} Invoice</h2>
+    <div class="form-grid">
+      <div class="field full"><label>Customer</label><select class="field-inp" id="m-cust">${custOpts(data ? data.custId : '')}</select></div>
+      <div class="field full"><label>Description</label><textarea class="field-inp" id="m-desc">${data ? data.desc : ''}</textarea></div>
+      <div class="field"><label>Amount ($)</label><input class="field-inp" id="m-amount" type="number" value="${data ? data.amount : ''}"/></div>
+      <div class="field"><label>Status</label>
+        <select class="field-inp" id="m-status">
+          ${['pending','paid','overdue','draft'].map(s => `<option value="${s}"${data && data.status===s?' selected':''}>${s.charAt(0).toUpperCase()+s.slice(1)}</option>`).join('')}
+        </select></div>
+      <div class="field"><label>Invoice Date</label><input class="field-inp" id="m-date" type="date" value="${data ? data.date : new Date().toISOString().slice(0,10)}"/></div>
+    </div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-primary" style="width:auto;padding:9px 22px" onclick="saveInvoice(${data ? `'${data.id}'` : 'null'})">${data ? 'Update' : 'Save'} Invoice</button>
+    </div>`;
+  } else if (type === 'quotation') {
+    html = `<h2>${data ? 'Edit' : 'New'} Quotation</h2>
+    <div class="form-grid">
+      <div class="field full"><label>Customer</label><select class="field-inp" id="m-cust">${custOpts(data ? data.custId : '')}</select></div>
+      <div class="field full"><label>Description</label><textarea class="field-inp" id="m-desc">${data ? data.desc : ''}</textarea></div>
+      <div class="field"><label>Amount ($)</label><input class="field-inp" id="m-amount" type="number" value="${data ? data.amount : ''}"/></div>
+      <div class="field"><label>Status</label>
+        <select class="field-inp" id="m-status">
+          ${['draft','sent','accepted','declined'].map(s => `<option value="${s}"${data && data.status===s?' selected':''}>${s.charAt(0).toUpperCase()+s.slice(1)}</option>`).join('')}
+        </select></div>
+      <div class="field"><label>Valid Until</label><input class="field-inp" id="m-valid" type="date" value="${data ? data.validUntil : ''}"/></div>
+    </div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-primary" style="width:auto;padding:9px 22px" onclick="saveQuotation(${data ? `'${data.id}'` : 'null'})">${data ? 'Update' : 'Save'} Quotation</button>
+    </div>`;
+  }
+  document.getElementById('modalBox').innerHTML = html;
+  document.getElementById('modalOverlay').classList.add('open');
+}
+
+function closeModal()   { document.getElementById('modalOverlay').classList.remove('open'); }
+function closePreview() { document.getElementById('previewOverlay').classList.remove('open'); }
+document.getElementById('modalOverlay').addEventListener('click',  e => { if (e.target === e.currentTarget) closeModal(); });
+document.getElementById('previewOverlay').addEventListener('click', e => { if (e.target === e.currentTarget) closePreview(); });
+
+// ── SAVE ─────────────────────────────────────────────────────
+function saveCustomer(id) {
+  var n = document.getElementById('m-name').value.trim();
+  var c = document.getElementById('m-cell').value.trim();
+  if (!n || !c) { toast('Name and cell are required', 'err'); return; }
+  if (id) {
+    var rec = DB.customers.find(x => x.id === id);
+    rec.name = n; rec.cell = c;
+    rec.email   = document.getElementById('m-email').value.trim();
+    rec.address = document.getElementById('m-address').value.trim();
+    log('customer', 'Customer ' + id + ' updated by ' + DB.currentUser.username);
+    toast('Customer updated ✓', 'ok');
+  } else {
+    var newId = 'C' + pad(nextC++, 3);
+    DB.customers.push({ id: newId, name: n, cell: c, email: document.getElementById('m-email').value.trim(), address: document.getElementById('m-address').value.trim(), joined: new Date().toISOString().slice(0,10) });
+    log('customer', 'Customer "' + n + '" (' + newId + ') added by ' + DB.currentUser.username);
+    toast('Customer added ✓', 'ok');
+  }
+  closeModal(); renderCustomers(); updateStats();
+}
+
+function saveInvoice(id) {
+  var desc = document.getElementById('m-desc').value.trim();
+  var amt  = parseFloat(document.getElementById('m-amount').value) || 0;
+  if (!desc || !amt) { toast('Description and amount required', 'err'); return; }
+  var custId = document.getElementById('m-cust').value;
+  var status = document.getElementById('m-status').value;
+  var date   = document.getElementById('m-date').value;
+  if (id) {
+    var rec = DB.invoices.find(x => x.id === id);
+    rec.custId = custId; rec.desc = desc; rec.amount = amt; rec.status = status; rec.date = date;
+    log('invoice', 'Invoice ' + id + ' updated by ' + DB.currentUser.username);
+    toast('Invoice updated ✓', 'ok');
+  } else {
+    var newId = 'INV-' + pad(nextI++, 3);
+    DB.invoices.push({ id: newId, custId, desc, amount: amt, status, date });
+    log('invoice', 'Invoice ' + newId + ' created ($' + amt + ') by ' + DB.currentUser.username);
+    toast('Invoice created ✓', 'ok');
+  }
+  closeModal(); renderInvoices(); updateStats();
+}
+
+function saveQuotation(id) {
+  var desc = document.getElementById('m-desc').value.trim();
+  var amt  = parseFloat(document.getElementById('m-amount').value) || 0;
+  if (!desc || !amt) { toast('Description and amount required', 'err'); return; }
+  var custId = document.getElementById('m-cust').value;
+  var status = document.getElementById('m-status').value;
+  var valid  = document.getElementById('m-valid').value;
+  if (id) {
+    var rec = DB.quotations.find(x => x.id === id);
+    rec.custId = custId; rec.desc = desc; rec.amount = amt; rec.status = status; rec.validUntil = valid;
+    log('quote', 'Quotation ' + id + ' updated by ' + DB.currentUser.username);
+    toast('Quotation updated ✓', 'ok');
+  } else {
+    var newId = 'QUO-' + pad(nextQ++, 3);
+    DB.quotations.push({ id: newId, custId, desc, amount: amt, status, validUntil: valid });
+    log('quote', 'Quotation ' + newId + ' created ($' + amt + ') by ' + DB.currentUser.username);
+    toast('Quotation created ✓', 'ok');
+  }
+  closeModal(); renderQuotations(); updateStats();
+}
+
+// ── EDIT ─────────────────────────────────────────────────────
+function editCustomer(id)  { openModal('customer',  DB.customers.find(x => x.id === id)); }
+function editInvoice(id)   { openModal('invoice',   DB.invoices.find(x => x.id === id)); }
+function editQuotation(id) { openModal('quotation', DB.quotations.find(x => x.id === id)); }
+
+// ── DELETE ────────────────────────────────────────────────────
+function delRecord(type, id, label) {
+  if (!confirm('Delete "' + label + '"? This cannot be undone.')) return;
+  if (type === 'customer')  DB.customers  = DB.customers.filter(x => x.id !== id);
+  if (type === 'invoice')   DB.invoices   = DB.invoices.filter(x => x.id !== id);
+  if (type === 'quotation') DB.quotations = DB.quotations.filter(x => x.id !== id);
+  log(type === 'invoice' ? 'invoice' : type === 'quotation' ? 'quote' : 'customer',
+      type.charAt(0).toUpperCase() + type.slice(1) + ' ' + id + ' deleted by ' + DB.currentUser.username);
+  toast(label + ' deleted', 'ok');
+  if (type === 'customer')  renderCustomers();
+  if (type === 'invoice')   renderInvoices();
+  if (type === 'quotation') renderQuotations();
+  updateStats();
+}
+
+// ── PREVIEW ───────────────────────────────────────────────────
+function previewDoc(type, id) {
+  var isInv = type === 'invoice';
+  var d = isInv ? DB.invoices.find(x => x.id === id) : DB.quotations.find(x => x.id === id);
+  var c = getCust(d.custId);
+  var html = `<h2>${isInv ? '📄 Invoice' : '📋 Quotation'} — ${d.id}</h2>
+  <div class="preview-section">
+    <div class="preview-row"><span>Customer</span><span>${c.name || '—'}</span></div>
+    <div class="preview-row"><span>Cell</span><span>${c.cell || '—'}</span></div>
+    <div class="preview-row"><span>Email</span><span>${c.email || '—'}</span></div>
+    <div class="preview-row"><span>Address</span><span>${c.address || '—'}</span></div>
+  </div>
+  <div class="preview-section">
+    <div class="preview-row"><span>Description</span><span>${d.desc}</span></div>
+    ${isInv
+      ? `<div class="preview-row"><span>Invoice Date</span><span>${fmt(d.date)}</span></div>`
+      : `<div class="preview-row"><span>Valid Until</span><span>${fmt(d.validUntil)}</span></div>`}
+    <div class="preview-row"><span>Status</span><span><span class="badge badge-${d.status}">${d.status}</span></span></div>
+  </div>
+  <div class="preview-total"><span>Total Amount</span><strong>$${d.amount.toLocaleString()}</strong></div>
+  <div class="modal-btns"><button class="btn-cancel" onclick="closePreview()">Close</button></div>`;
+  document.getElementById('previewBox').innerHTML = html;
+  document.getElementById('previewOverlay').classList.add('open');
+}
+</script>
+</body>
+</html>
