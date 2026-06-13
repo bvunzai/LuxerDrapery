@@ -1,42 +1,9 @@
 import connectDB from "@/lib/mongodb";
-import {
-  INITIAL_CUSTOMERS,
-  INITIAL_INVOICES,
-  INITIAL_QUOTATIONS,
-  NEXT_IDS,
-  USERS,
-} from "@/lib/data";
-import {
-  ActivityModel,
-  CounterModel,
-  CustomerModel,
-  InvoiceModel,
-  QuotationModel,
-  UserModel,
-} from "@/lib/models";
+import { seedDatabase } from "@/lib/seed-db";
 
 async function seed() {
   await connectDB();
-
-  const existingUsers = await UserModel.countDocuments();
-  if (existingUsers > 0) {
-    console.log("Database already seeded. Skipping.");
-    return;
-  }
-
-  await Promise.all([
-    UserModel.insertMany(USERS),
-    CustomerModel.insertMany(INITIAL_CUSTOMERS),
-    InvoiceModel.insertMany(INITIAL_INVOICES),
-    QuotationModel.insertMany(INITIAL_QUOTATIONS),
-    CounterModel.insertMany([
-      { name: "customer", seq: NEXT_IDS.customer },
-      { name: "invoice", seq: NEXT_IDS.invoice },
-      { name: "quotation", seq: NEXT_IDS.quotation },
-    ]),
-    ActivityModel.deleteMany({}),
-  ]);
-
+  await seedDatabase();
   console.log("Database seeded successfully.");
 }
 

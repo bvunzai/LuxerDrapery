@@ -20,8 +20,8 @@ export async function getNextSequence(name: CounterDocument["name"]): Promise<nu
   const counter = await CounterModel.findOneAndUpdate(
     { name },
     { $inc: { seq: 1 } },
-    { new: true, upsert: true, setDefaultsOnInsert: true },
+    { new: false, upsert: true, setDefaultsOnInsert: true },
   ).lean();
 
-  return counter.seq;
+  return counter?.seq ?? 1;
 }

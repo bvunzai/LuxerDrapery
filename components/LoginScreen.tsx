@@ -4,28 +4,29 @@ import { useState, type FormEvent, type KeyboardEvent } from "react";
 import { useApp } from "@/contexts/AppContext";
 
 export default function LoginScreen() {
-  const { login } = useApp();
+  const { login, loading } = useApp();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
 
-  const handleLogin = () => {
-    if (!login(username.trim(), password)) {
+  const handleLogin = async () => {
+    setError("");
+    const ok = await login(username.trim(), password);
+    if (!ok) {
       setError("Invalid username or password.");
       return;
     }
-    setError("");
     setUsername("");
     setPassword("");
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter") handleLogin();
+    if (e.key === "Enter") void handleLogin();
   };
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
-    handleLogin();
+    void handleLogin();
   };
 
   return (
@@ -45,6 +46,7 @@ export default function LoginScreen() {
             placeholder="Enter username"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
+            disabled={loading}
           />
         </div>
         <div className="field">
@@ -56,10 +58,11 @@ export default function LoginScreen() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             onKeyDown={onKeyDown}
+            disabled={loading}
           />
         </div>
-        <button type="submit" className="btn-primary">
-          Sign In
+        <button type="submit" className="btn-primary" disabled={loading}>
+          {loading ? "Signing in…" : "Sign In"}
         </button>
         <div className="login-err">{error}</div>
         <p className="login-hint">

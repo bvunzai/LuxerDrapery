@@ -7,6 +7,8 @@ export interface User {
   role: UserRole;
 }
 
+export type SafeUser = Omit<User, "password">;
+
 export interface Customer {
   id: string;
   name: string;

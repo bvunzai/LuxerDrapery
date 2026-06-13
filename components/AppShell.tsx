@@ -41,7 +41,7 @@ export default function AppShell() {
             <div className="tb-user">
               Logged in as <strong>{currentUser.username} ({currentUser.role})</strong>
             </div>
-            <button type="button" className="logout-btn" onClick={logout}>
+            <button type="button" className="logout-btn" onClick={() => void logout()}>
               Logout
             </button>
           </div>

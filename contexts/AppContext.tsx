@@ -9,16 +9,9 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import {
-  INITIAL_CUSTOMERS,
-  INITIAL_INVOICES,
-  INITIAL_QUOTATIONS,
-  NEXT_IDS,
-  USERS,
-} from "@/lib/data";
+import * as api from "@/lib/api-client";
 import type {
   ActivityItem,
-  ActivityType,
   Customer,
   Invoice,
   ModalType,
@@ -26,22 +19,22 @@ import type {
   PreviewDoc,
   Quotation,
   RecordType,
-  User,
+  SafeUser,
 } from "@/lib/types";
-import { nowLocale, pad, todayISO } from "@/lib/utils";
 
 interface AppContextValue {
-  currentUser: User | null;
+  currentUser: SafeUser | null;
   customers: Customer[];
   invoices: Invoice[];
   quotations: Quotation[];
   activity: ActivityItem[];
+  loading: boolean;
   activePage: PageName;
   modal: { type: ModalType; data?: Customer | Invoice | Quotation } | null;
   preview: PreviewDoc | null;
   toast: { msg: string; type: "ok" | "err" | "" };
-  login: (username: string, password: string) => boolean;
-  logout: () => void;
+  login: (username: string, password: string) => Promise<boolean>;
+  logout: () => Promise<void>;
   setActivePage: (page: PageName) => void;
   openModal: (type: ModalType, data?: Customer | Invoice | Quotation) => void;
   closeModal: () => void;
@@ -58,22 +51,22 @@ interface AppContextValue {
 
 const AppContext = createContext<AppContextValue | null>(null);
 
+function prependActivity(setter: React.Dispatch<React.SetStateAction<ActivityItem[]>>, item: ActivityItem) {
+  setter((prev) => [item, ...prev]);
+}
+
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [currentUser, setCurrentUser] = useState<User | null>(null);
-  const [customers, setCustomers] = useState(INITIAL_CUSTOMERS);
-  const [invoices, setInvoices] = useState(INITIAL_INVOICES);
-  const [quotations, setQuotations] = useState(INITIAL_QUOTATIONS);
+  const [currentUser, setCurrentUser] = useState<SafeUser | null>(null);
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [invoices, setInvoices] = useState<Invoice[]>([]);
+  const [quotations, setQuotations] = useState<Quotation[]>([]);
   const [activity, setActivity] = useState<ActivityItem[]>([]);
+  const [loading, setLoading] = useState(false);
   const [activePage, setActivePage] = useState<PageName>("dashboard");
   const [modal, setModal] = useState<AppContextValue["modal"]>(null);
   const [preview, setPreview] = useState<PreviewDoc | null>(null);
   const [toast, setToast] = useState<{ msg: string; type: "ok" | "err" | "" }>({ msg: "", type: "" });
-  const nextIds = useRef({ ...NEXT_IDS });
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const addLog = useCallback((type: ActivityType, text: string) => {
-    setActivity((prev) => [{ type, text, time: nowLocale() }, ...prev]);
-  }, []);
 
   const showToast = useCallback((msg: string, type: "ok" | "err" | "" = "") => {
     setToast({ msg, type });
@@ -87,99 +80,152 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const login = useCallback(
-    (username: string, password: string) => {
-      const found = USERS.find((u) => u.username === username && u.password === password);
-      if (!found) return false;
-      setCurrentUser(found);
-      addLog("login", `User "${found.username}" logged in`);
-      return true;
+    async (username: string, password: string) => {
+      setLoading(true);
+      try {
+        const data = await api.login(username, password);
+        setCurrentUser(data.user);
+        setCustomers(data.customers);
+        setInvoices(data.invoices);
+        setQuotations(data.quotations);
+        setActivity(data.activity);
+        return true;
+      } catch {
+        return false;
+      } finally {
+        setLoading(false);
+      }
     },
-    [addLog],
+    [],
   );
 
-  const logout = useCallback(() => {
+  const logout = useCallback(async () => {
     if (currentUser) {
-      addLog("logout", `User "${currentUser.username}" logged out`);
+      try {
+        const { activity: item } = await api.logActivity(
+          "logout",
+          `User "${currentUser.username}" logged out`,
+        );
+        prependActivity(setActivity, item);
+      } catch {
+        // still sign out locally if logging fails
+      }
     }
     setCurrentUser(null);
+    setCustomers([]);
+    setInvoices([]);
+    setQuotations([]);
+    setActivity([]);
     setActivePage("dashboard");
-  }, [currentUser, addLog]);
+  }, [currentUser]);
 
   const saveCustomer = useCallback(
     (id: string | null, data: Omit<Customer, "id" | "joined"> & { joined?: string }) => {
       if (!currentUser) return;
-      if (id) {
-        setCustomers((prev) =>
-          prev.map((c) => (c.id === id ? { ...c, ...data } : c)),
-        );
-        addLog("customer", `Customer ${id} updated by ${currentUser.username}`);
-        showToast("Customer updated ✓", "ok");
-      } else {
-        const newId = `C${pad(nextIds.current.customer++, 3)}`;
-        setCustomers((prev) => [
-          ...prev,
-          { id: newId, ...data, joined: todayISO() },
-        ]);
-        addLog("customer", `Customer "${data.name}" (${newId}) added by ${currentUser.username}`);
-        showToast("Customer added ✓", "ok");
-      }
-      setModal(null);
+
+      void (async () => {
+        try {
+          if (id) {
+            const { customer, activity: item } = await api.updateCustomer(id, data, currentUser.username);
+            setCustomers((prev) => prev.map((c) => (c.id === id ? customer : c)));
+            prependActivity(setActivity, item);
+            showToast("Customer updated ✓", "ok");
+          } else {
+            const { customer, activity: item } = await api.createCustomer(data, currentUser.username);
+            setCustomers((prev) => [...prev, customer]);
+            prependActivity(setActivity, item);
+            showToast("Customer added ✓", "ok");
+          }
+          setModal(null);
+        } catch {
+          showToast("Failed to save customer", "err");
+        }
+      })();
     },
-    [currentUser, addLog, showToast],
+    [currentUser, showToast],
   );
 
   const saveInvoice = useCallback(
     (id: string | null, data: Omit<Invoice, "id">) => {
       if (!currentUser) return;
-      if (id) {
-        setInvoices((prev) => prev.map((i) => (i.id === id ? { id, ...data } : i)));
-        addLog("invoice", `Invoice ${id} updated by ${currentUser.username}`);
-        showToast("Invoice updated ✓", "ok");
-      } else {
-        const newId = `INV-${pad(nextIds.current.invoice++, 3)}`;
-        setInvoices((prev) => [...prev, { id: newId, ...data }]);
-        addLog("invoice", `Invoice ${newId} created ($${data.amount}) by ${currentUser.username}`);
-        showToast("Invoice created ✓", "ok");
-      }
-      setModal(null);
+
+      void (async () => {
+        try {
+          if (id) {
+            const { invoice, activity: item } = await api.updateInvoice(id, data, currentUser.username);
+            setInvoices((prev) => prev.map((i) => (i.id === id ? invoice : i)));
+            prependActivity(setActivity, item);
+            showToast("Invoice updated ✓", "ok");
+          } else {
+            const { invoice, activity: item } = await api.createInvoice(data, currentUser.username);
+            setInvoices((prev) => [...prev, invoice]);
+            prependActivity(setActivity, item);
+            showToast("Invoice created ✓", "ok");
+          }
+          setModal(null);
+        } catch {
+          showToast("Failed to save invoice", "err");
+        }
+      })();
     },
-    [currentUser, addLog, showToast],
+    [currentUser, showToast],
   );
 
   const saveQuotation = useCallback(
     (id: string | null, data: Omit<Quotation, "id">) => {
       if (!currentUser) return;
-      if (id) {
-        setQuotations((prev) => prev.map((q) => (q.id === id ? { id, ...data } : q)));
-        addLog("quote", `Quotation ${id} updated by ${currentUser.username}`);
-        showToast("Quotation updated ✓", "ok");
-      } else {
-        const newId = `QUO-${pad(nextIds.current.quotation++, 3)}`;
-        setQuotations((prev) => [...prev, { id: newId, ...data }]);
-        addLog("quote", `Quotation ${newId} created ($${data.amount}) by ${currentUser.username}`);
-        showToast("Quotation created ✓", "ok");
-      }
-      setModal(null);
+
+      void (async () => {
+        try {
+          if (id) {
+            const { quotation, activity: item } = await api.updateQuotation(id, data, currentUser.username);
+            setQuotations((prev) => prev.map((q) => (q.id === id ? quotation : q)));
+            prependActivity(setActivity, item);
+            showToast("Quotation updated ✓", "ok");
+          } else {
+            const { quotation, activity: item } = await api.createQuotation(data, currentUser.username);
+            setQuotations((prev) => [...prev, quotation]);
+            prependActivity(setActivity, item);
+            showToast("Quotation created ✓", "ok");
+          }
+          setModal(null);
+        } catch {
+          showToast("Failed to save quotation", "err");
+        }
+      })();
     },
-    [currentUser, addLog, showToast],
+    [currentUser, showToast],
   );
 
   const deleteRecord = useCallback(
     (type: RecordType, id: string, label: string) => {
       if (!currentUser) return;
       if (!confirm(`Delete "${label}"? This cannot be undone.`)) return;
-      if (type === "customer") setCustomers((prev) => prev.filter((x) => x.id !== id));
-      if (type === "invoice") setInvoices((prev) => prev.filter((x) => x.id !== id));
-      if (type === "quotation") setQuotations((prev) => prev.filter((x) => x.id !== id));
-      const logType: ActivityType =
-        type === "invoice" ? "invoice" : type === "quotation" ? "quote" : "customer";
-      addLog(
-        logType,
-        `${type.charAt(0).toUpperCase() + type.slice(1)} ${id} deleted by ${currentUser.username}`,
-      );
-      showToast(`${label} deleted`, "ok");
+
+      void (async () => {
+        try {
+          if (type === "customer") {
+            const { activity: item } = await api.deleteCustomer(id, currentUser.username);
+            setCustomers((prev) => prev.filter((x) => x.id !== id));
+            prependActivity(setActivity, item);
+          }
+          if (type === "invoice") {
+            const { activity: item } = await api.deleteInvoice(id, currentUser.username);
+            setInvoices((prev) => prev.filter((x) => x.id !== id));
+            prependActivity(setActivity, item);
+          }
+          if (type === "quotation") {
+            const { activity: item } = await api.deleteQuotation(id, currentUser.username);
+            setQuotations((prev) => prev.filter((x) => x.id !== id));
+            prependActivity(setActivity, item);
+          }
+          showToast(`${label} deleted`, "ok");
+        } catch {
+          showToast(`Failed to delete ${label}`, "err");
+        }
+      })();
     },
-    [currentUser, addLog, showToast],
+    [currentUser, showToast],
   );
 
   const stats = useMemo(
@@ -198,6 +244,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     invoices,
     quotations,
     activity,
+    loading,
     activePage,
     modal,
     preview,
