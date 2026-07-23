@@ -1,19 +1,18 @@
 import type { Metadata } from "next";
-import { AppProvider } from "@/contexts/AppContext";
-import LuxerApp from "@/components/LuxerApp";
-import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "LuxerDraperyDB",
-  description: "Luxer Drapery database management",
+  title: "Luxer Drapery Designs",
+  description:
+    "Elegant curtains, intelligent finances. Shop curtain packages with secure EcoCash & PayNow mobile checkout.",
 };
 
+// Root layout only owns <html>/<body>. Each route group supplies its own
+// provider and stylesheet: (store) → CartProvider + store.css, (admin) →
+// AppProvider + globals.css. This keeps the two apps' global styles isolated.
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body>
-        <AppProvider>{children}</AppProvider>
-      </body>
+      <body>{children}</body>
     </html>
   );
 }

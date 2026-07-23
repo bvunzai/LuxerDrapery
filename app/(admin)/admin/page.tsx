@@ -1,5 +1,5 @@
 import LuxerApp from "@/components/LuxerApp";
 
-export default function Home() {
+export default function AdminHome() {
   return <LuxerApp />;
 }
